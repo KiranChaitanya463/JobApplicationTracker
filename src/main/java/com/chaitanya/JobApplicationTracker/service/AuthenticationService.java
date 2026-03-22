@@ -3,7 +3,9 @@ package com.chaitanya.JobApplicationTracker.service;
 import com.chaitanya.JobApplicationTracker.dto.LoginRequest;
 import com.chaitanya.JobApplicationTracker.dto.LoginResponse;
 import com.chaitanya.JobApplicationTracker.dto.RegisterRequest;
+import com.chaitanya.JobApplicationTracker.models.Person;
 import com.chaitanya.JobApplicationTracker.models.Users;
+import com.chaitanya.JobApplicationTracker.repository.PersonRepository;
 import com.chaitanya.JobApplicationTracker.repository.UsersRepository;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -15,13 +17,15 @@ import java.util.UUID;
 public class AuthenticationService {
 
     private final UsersRepository usersRepository;
+    private final PersonRepository personRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
 
-    public AuthenticationService(UsersRepository usersRepository, PasswordEncoder passwordEncoder, JwtService jwtService) {
+    public AuthenticationService(UsersRepository usersRepository, PersonRepository personRepository, PasswordEncoder passwordEncoder, JwtService jwtService) {
         this.usersRepository = usersRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
+        this.personRepository = personRepository;
     }
 
     public String register(RegisterRequest request) {
@@ -42,7 +46,17 @@ public class AuthenticationService {
         user.setEmail(request.getEmail());
         user.setPassword(passwordEncoder.encode(request.getPassword()));
 
-        usersRepository.save(user);
+        user = usersRepository.save(user);
+
+        Person person = new Person();
+
+        person.setFullName(request.getUsername());
+        person.setCreatedAt(LocalDateTime.now());
+        person.setUpdatedAt(LocalDateTime.now());
+        person.setUuid(UUID.randomUUID());
+        person.setUser(user);
+
+        personRepository.save(person);
 
         return "User registered successfully";
     }
@@ -56,8 +70,11 @@ public class AuthenticationService {
             throw new RuntimeException("Invalid email or password");
         }
 
+        Person person = personRepository.findByUser(user)
+                .orElseThrow(() -> new RuntimeException("Person not found for this user"));
+
         String token = jwtService.generateToken(user.getEmail());
 
-        return new LoginResponse(token, user.getUsername());
+        return new LoginResponse(token, user.getUsername(), person.getUuid(), person.getFullName());
     }
 }
