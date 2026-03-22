@@ -1,5 +1,9 @@
 package com.chaitanya.JobApplicationTracker.service;
 
+import com.chaitanya.JobApplicationTracker.models.Person;
+import com.chaitanya.JobApplicationTracker.models.Users;
+import com.chaitanya.JobApplicationTracker.repository.PersonRepository;
+import com.chaitanya.JobApplicationTracker.repository.UsersRepository;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.io.Decoders;
@@ -9,6 +13,7 @@ import org.springframework.stereotype.Service;
 
 import javax.crypto.SecretKey;
 import java.util.Date;
+import java.util.UUID;
 
 @Service
 public class JwtService {
@@ -18,6 +23,14 @@ public class JwtService {
 
     @Value("${jwt.expiration}")
     private long jwtExpiration;
+
+    private final UsersRepository usersRepository;
+    private final PersonRepository personRepository;
+
+    public JwtService(UsersRepository usersRepository, PersonRepository personRepository) {
+        this.usersRepository = usersRepository;
+        this.personRepository = personRepository;
+    }
 
     public String generateToken(String email) {
         return Jwts
@@ -54,5 +67,14 @@ public class JwtService {
     private SecretKey getSignInKey() {
         byte[] keyBytes = Decoders.BASE64.decode(secretKey);
         return Keys.hmacShaKeyFor(keyBytes);
+    }
+
+    public UUID extractPersonUuid(String token) {
+        String email = extractEmail(token);
+        Users user = usersRepository.findByEmail(email)
+                .orElseThrow(() -> new RuntimeException("User not found"));
+        Person person = personRepository.findByUser(user)
+                .orElseThrow(() -> new RuntimeException("Person not found"));
+        return person.getUuid();
     }
 }
